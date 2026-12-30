@@ -16,13 +16,12 @@ use std::{
     time::Duration,
 };
 
-use chrono::{
-    DateTime,
-    Local,
-    Utc,
-};
 use croner::Cron;
 use fs4::fs_std::FileExt;
+use jiff::{
+    Timestamp,
+    tz::TimeZone,
+};
 use serde::{
     Deserialize,
     Serialize,
@@ -86,19 +85,20 @@ pub struct TimerState {
     pub outcome: TimerOutcome,
 
     /// Cron schedule this timer fires on.
+    #[serde(deserialize_with = "crate::config::deserialize_cron")]
     pub schedule: Cron,
 
     /// When the timer should next fire (UTC).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_run: Option<DateTime<Utc>>,
+    pub next_run: Option<Timestamp>,
 
     /// Anchor for the next-occurrence computation: the start of the most recent
     /// run, or the seeded registration time for an `Idle` timer that never ran.
-    pub last_run_at: DateTime<Utc>,
+    pub last_run_at: Timestamp,
 
     /// When the timer last completed successfully.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_success_at: Option<DateTime<Utc>>,
+    pub last_success_at: Option<Timestamp>,
 
     /// Consecutive failed runs since the last success; 0 while healthy.
     #[serde(default, skip_serializing_if = "crate::config::is_default")]
@@ -109,19 +109,19 @@ impl TimerState {
     /// Next occurrence of `schedule` strictly after `after`.
     /// The cron fields in the host's local time and returned in UTC.
     /// `None` when the schedule has no upcoming occurrence (an impossible date).
-    pub fn next_occurrence(schedule: &Cron, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
-        let after_local = after.with_timezone(&Local);
+    pub fn next_occurrence(schedule: &Cron, after: Timestamp) -> Option<Timestamp> {
+        let after_local = after.to_zoned_datetime(TimeZone::system());
         schedule
             .find_next_occurrence(&after_local, false)
             .ok()
-            .map(|next| next.with_timezone(&Utc))
+            .map(|next| next.timestamp())
     }
 
     /// A timer registered but not yet run.
     pub fn idle(
         schedule: Cron,
-        last_run_at: DateTime<Utc>,
-        next_run: Option<DateTime<Utc>>,
+        last_run_at: Timestamp,
+        next_run: Option<Timestamp>,
     ) -> Self {
         TimerState {
             outcome: TimerOutcome::Idle,
@@ -136,7 +136,7 @@ impl TimerState {
     /// Begin a run starting at `last_run_at`. The schedule and failure streak
     /// carry forward from the prior record (`self`); the run's own
     /// `last_run_at`/`next_run` come from the caller.
-    pub fn running(&self, last_run_at: DateTime<Utc>, next_run: Option<DateTime<Utc>>) -> Self {
+    pub fn running(&self, last_run_at: Timestamp, next_run: Option<Timestamp>) -> Self {
         TimerState {
             outcome: TimerOutcome::Running,
             schedule: self.schedule.clone(),
@@ -180,7 +180,7 @@ impl TimerState {
     }
 
     /// A timer whose schedule has no upcoming occurrence.
-    pub fn invalid(schedule: Cron, last_run_at: DateTime<Utc>, error: impl Into<String>) -> Self {
+    pub fn invalid(schedule: Cron, last_run_at: Timestamp, error: impl Into<String>) -> Self {
         TimerState {
             outcome: TimerOutcome::Invalid {
                 error: error.into(),
@@ -270,7 +270,7 @@ impl TimersState {
     }
 
     /// Reconcile persisted timer state with configured timers.
-    pub fn reconcile(&mut self, configured: &[(String, Cron)], anchor: DateTime<Utc>) {
+    pub fn reconcile(&mut self, configured: &[(String, Cron)], anchor: Timestamp) {
         let names: BTreeSet<&str> = configured.iter().map(|(name, _)| name.as_str()).collect();
         self.timers.retain(|name, _| names.contains(name.as_str()));
 
@@ -356,20 +356,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn legacy_step_schedule_survives_reload() {
+        let saved = r#"{"status":"idle","schedule":"5/5 * * * *","last_run_at":"2026-01-01T12:05:00Z"}"#;
+        let timer: TimerState = serde_json::from_str(saved).unwrap();
+        let next = TimerState::next_occurrence(&timer.schedule, timer.last_run_at);
+        assert_eq!(next, Some("2026-01-01T12:10:00Z".parse().unwrap()));
+    }
+
     fn cron(expr: &str) -> Cron {
         expr.parse().unwrap()
     }
 
     /// The next_run a constructor should store for a schedulable timer. Asserted
     /// against rather than a hardcoded instant, since the value is timezone-dependent.
-    fn next(expr: &str, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    fn next(expr: &str, after: Timestamp) -> Option<Timestamp> {
         TimerState::next_occurrence(&cron(expr), after)
     }
 
     /// The `Running` pivot for `name`'s next run at `at`, mirroring run_timer:
     /// carry the prior record forward, or seed an idle baseline if absent. Call
     /// `.success(..)`/`.failed(..)` on the result to record the run's outcome.
-    fn attempt(state: &TimersState, name: &str, expr: &str, at: DateTime<Utc>) -> TimerState {
+    fn attempt(state: &TimersState, name: &str, expr: &str, at: Timestamp) -> TimerState {
         state
             .timers
             .get(name)
@@ -383,7 +391,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
 
-        let t0 = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let t0 = Timestamp::from_second(1_700_000_000).unwrap();
         let cleanup =
             attempt(&state, "cleanup", "0 3 * * *", t0).success(Duration::from_millis(1840));
         state.set_timer_state("cleanup", cleanup);
@@ -392,7 +400,7 @@ mod tests {
         state.set_timer_state("sync", sync);
 
         // A second run of the same timer replaces the first.
-        let t1 = DateTime::<Utc>::from_timestamp(1_700_000_060, 0).unwrap();
+        let t1 = Timestamp::from_second(1_700_000_060).unwrap();
         let cleanup =
             attempt(&state, "cleanup", "0 3 * * *", t1).success(Duration::from_millis(990));
         state.set_timer_state("cleanup", cleanup);
@@ -429,7 +437,7 @@ mod tests {
     fn running_timer_run_omits_duration() {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
-        let t = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let t = Timestamp::from_second(1_700_000_000).unwrap();
 
         let running = attempt(&state, "backup", "0 * * * *", t);
         state.set_timer_state("backup", running.clone());
@@ -457,12 +465,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
 
-        let t0 = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let t0 = Timestamp::from_second(1_700_000_000).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t0).success(Duration::from_millis(10));
         state.set_timer_state("job", run);
 
         // First failure: last success is preserved, counter goes to 1.
-        let t1 = DateTime::<Utc>::from_timestamp(1_700_000_060, 0).unwrap();
+        let t1 = Timestamp::from_second(1_700_000_060).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t1).failed(Duration::from_millis(20), "boom");
         state.set_timer_state("job", run);
         let job = &state.timers["job"];
@@ -470,7 +478,7 @@ mod tests {
         assert_eq!(job.consecutive_failures, 1);
 
         // Second failure: counter climbs, last success still preserved.
-        let t2 = DateTime::<Utc>::from_timestamp(1_700_000_120, 0).unwrap();
+        let t2 = Timestamp::from_second(1_700_000_120).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t2).failed(Duration::from_millis(20), "boom");
         state.set_timer_state("job", run);
         let job = &state.timers["job"];
@@ -478,7 +486,7 @@ mod tests {
         assert_eq!(job.consecutive_failures, 2);
 
         // Success resets the counter and advances the last-success marker.
-        let t3 = DateTime::<Utc>::from_timestamp(1_700_000_240, 0).unwrap();
+        let t3 = Timestamp::from_second(1_700_000_240).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t3).success(Duration::from_millis(10));
         state.set_timer_state("job", run);
         let job = &state.timers["job"];
@@ -490,7 +498,7 @@ mod tests {
     fn idle_seeds_anchor_and_round_trips() {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
-        let anchor = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let anchor = Timestamp::from_second(1_700_000_000).unwrap();
 
         state.set_timer_state(
             "backup",
@@ -521,12 +529,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
 
-        let t0 = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let t0 = Timestamp::from_second(1_700_000_000).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t0).failed(Duration::from_millis(5), "boom");
         state.set_timer_state("job", run);
 
         // The next run is left in `Running` (as a crash would), carrying the streak.
-        let t1 = DateTime::<Utc>::from_timestamp(1_700_000_060, 0).unwrap();
+        let t1 = Timestamp::from_second(1_700_000_060).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t1);
         state.set_timer_state("job", run);
         let job = &state.timers["job"];
@@ -534,7 +542,7 @@ mod tests {
         assert_eq!(job.consecutive_failures, 1);
 
         // The next failure, reading the carried `Running` record, climbs to 2.
-        let t2 = DateTime::<Utc>::from_timestamp(1_700_000_120, 0).unwrap();
+        let t2 = Timestamp::from_second(1_700_000_120).unwrap();
         let run = attempt(&state, "job", "0 * * * *", t2).failed(Duration::from_millis(5), "boom");
         state.set_timer_state("job", run);
         assert_eq!(state.timers["job"].consecutive_failures, 2);
@@ -554,7 +562,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
 
-        let t0 = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let t0 = Timestamp::from_second(1_700_000_000).unwrap();
         // Pre-existing state: an idle timer, one with run history, and one that
         // the new config no longer mentions.
         state.set_timer_state(
@@ -568,7 +576,7 @@ mod tests {
             TimerState::idle(cron("0 0 * * *"), t0, next("0 0 * * *", t0)),
         );
 
-        let anchor = DateTime::<Utc>::from_timestamp(1_700_000_500, 0).unwrap();
+        let anchor = Timestamp::from_second(1_700_000_500).unwrap();
         let configured = vec![
             ("keep".to_string(), cron("0 * * * *")),    // unchanged
             ("change".to_string(), cron("30 4 * * *")), // schedule edited
@@ -613,11 +621,11 @@ mod tests {
         // Feb 30 never occurs, so find_next_occurrence can't resolve a next run.
         let ghost = cron("0 0 30 2 *");
         assert!(
-            TimerState::next_occurrence(&ghost, Utc::now()).is_none(),
+            TimerState::next_occurrence(&ghost, Timestamp::now()).is_none(),
             "expected an impossible schedule to have no next occurrence",
         );
 
-        let anchor = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let anchor = Timestamp::from_second(1_700_000_000).unwrap();
         let configured = vec![
             ("ok".to_string(), cron("0 * * * *")),
             ("ghost".to_string(), ghost),
@@ -642,21 +650,21 @@ mod tests {
     fn reconcile_parks_then_recovers_on_schedule_edit() {
         let dir = tempfile::tempdir().unwrap();
         let mut state = timers_at(dir.path());
-        let t0 = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+        let t0 = Timestamp::from_second(1_700_000_000).unwrap();
 
         // A healthy timer with run history.
         let job = attempt(&state, "job", "0 * * * *", t0).success(Duration::from_millis(5));
         state.set_timer_state("job", job);
 
         // Editing it to an impossible schedule parks it: visible, but unscheduled.
-        let a1 = DateTime::<Utc>::from_timestamp(1_700_000_500, 0).unwrap();
+        let a1 = Timestamp::from_second(1_700_000_500).unwrap();
         state.reconcile(&[("job".to_string(), cron("0 0 30 2 *"))], a1);
         let job = &state.timers["job"];
         assert!(matches!(job.outcome, TimerOutcome::Invalid { .. }));
         assert!(job.next_run.is_none());
 
         // Editing back to a valid schedule re-seeds it as idle and schedulable.
-        let a2 = DateTime::<Utc>::from_timestamp(1_700_001_000, 0).unwrap();
+        let a2 = Timestamp::from_second(1_700_001_000).unwrap();
         state.reconcile(&[("job".to_string(), cron("15 * * * *"))], a2);
         let job = &state.timers["job"];
         assert_eq!(job.outcome, TimerOutcome::Idle);

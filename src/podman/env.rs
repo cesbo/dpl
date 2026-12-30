@@ -7,7 +7,7 @@ use std::{
     io,
 };
 
-use chrono::Utc;
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::{
@@ -55,7 +55,7 @@ pub fn save(
 
     let plaintext = serde_json::to_string(env).map_err(RuntimeEnvError::Serialize)?;
     let metadata = SecretMetadata {
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let json = master_key
         .encrypt(&env_label(unit, version), &metadata, &plaintext)?

@@ -89,15 +89,15 @@ mod tests {
     #[test]
     fn name_serde_roundtrip() {
         let name = Name::new("NODE_ENV").unwrap();
-        let yaml = serde_yaml::to_string(&name).unwrap();
+        let yaml = yaml_serde::to_string(&name).unwrap();
         assert_eq!(yaml.trim(), "NODE_ENV");
-        let parsed: Name = serde_yaml::from_str("NODE_ENV").unwrap();
+        let parsed: Name = yaml_serde::from_str("NODE_ENV").unwrap();
         assert_eq!(parsed, name);
     }
 
     #[test]
     fn name_deserialize_rejects_invalid() {
-        let err = serde_yaml::from_str::<Name>("1BAD").unwrap_err();
+        let err = yaml_serde::from_str::<Name>("1BAD").unwrap_err();
         assert!(
             err.to_string()
                 .contains("invalid environment variable name")

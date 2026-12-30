@@ -315,7 +315,7 @@ pub fn copy_image_dir_to_host(image: &str, source_dir: &str, dest_dir: &Path) ->
     let source_dir = normalize_container_dir_path(source_dir)?;
     fs::create_dir_all(dest_dir)?;
 
-    let container = format!("dpl-export-{}", cuid::cuid2());
+    let container = format!("dpl-export-{}", cuid2::create_id());
     run_podman(&["create", "--name", &container, image])?;
 
     let src = format!("{container}:{source_dir}/.");

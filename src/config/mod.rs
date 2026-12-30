@@ -4,8 +4,6 @@ mod secret_name;
 mod string_from_scalar;
 mod unit_name;
 
-use std::str::FromStr;
-
 use serde::Deserialize;
 
 pub use self::{
@@ -32,6 +30,13 @@ where
 
     let value = String::deserialize(deserializer)?;
 
-    croner::Cron::from_str(&value)
+    // Croner 3 accepted shorthand steps such as 5/5 in configs and saved state.
+    value.parse::<croner::Cron>()
+        .or_else(|_| {
+            croner::parser::CronParser::builder()
+                .sloppy_ranges(true)
+                .build()
+                .parse(&value)
+        })
         .map_err(|err| D::Error::custom(format!("invalid cron schedule `{value}`: {err}")))
 }

@@ -12,7 +12,7 @@ use std::{
     },
 };
 
-use chrono::DateTime;
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::podman::{
@@ -375,10 +375,10 @@ fn parse_addr(hex: &str) -> Option<IpAddr> {
         }
         32 => {
             let mut octets = [0u8; 16];
-            for (word, chunk) in octets.chunks_exact_mut(4).enumerate() {
+            for (word, chunk) in octets.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let part = hex.get(word * 8 .. word * 8 + 8)?;
                 let raw = u32::from_str_radix(part, 16).ok()?;
-                chunk.copy_from_slice(&raw.to_le_bytes());
+                *chunk = raw.to_le_bytes();
             }
             Some(IpAddr::V6(Ipv6Addr::from(octets)))
         }
@@ -389,10 +389,10 @@ fn parse_addr(hex: &str) -> Option<IpAddr> {
 /// Human-readable span between two RFC3339 stamps, or `"unknown"` when either
 /// is unparseable (or `finished` precedes `started`, e.g. a zero-value stamp).
 fn uptime(started: &str, finished: &str) -> String {
-    let parse = |s: &str| DateTime::parse_from_rfc3339(s).ok();
+    let parse = |s: &str| s.parse::<Timestamp>().ok();
     match (parse(started), parse(finished)) {
         (Some(start), Some(end)) => {
-            let secs = (end - start).num_seconds();
+            let secs = end.duration_since(start).as_secs();
             if secs < 0 {
                 "unknown".to_string()
             } else if secs < 60 {

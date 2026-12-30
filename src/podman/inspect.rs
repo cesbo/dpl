@@ -1,7 +1,4 @@
-use chrono::{
-    DateTime,
-    Utc,
-};
+use jiff::Timestamp;
 
 use crate::{
     log::{
@@ -44,8 +41,8 @@ pub fn print_container_state(container: &str) {
     print_field("Container", format!("{mark} {}", c.state.status));
 
     if running {
-        if let Ok(started) = DateTime::parse_from_rfc3339(&c.state.started_at) {
-            print_field("Uptime", fmt_ago(&Utc::now(), &started.with_timezone(&Utc)));
+        if let Ok(started) = c.state.started_at.parse::<Timestamp>() {
+            print_field("Uptime", fmt_ago(&Timestamp::now(), &started));
         }
         if let Some(s) = container_stats(container) {
             print_field("CPU", s.cpu_perc);

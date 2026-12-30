@@ -20,9 +20,9 @@ use anyhow::{
     Result,
     bail,
 };
-use chrono::{
-    Local,
-    Utc,
+use jiff::{
+    Timestamp,
+    tz::TimeZone,
 };
 
 use crate::{
@@ -244,7 +244,7 @@ pub fn status(ctx: &MainContext) -> Result<()> {
         units.entry(name).or_default().1 = Some(state);
     }
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let rows: Vec<[String; 6]> = units
         .into_iter()
         .map(|(name, (config, state))| {
@@ -324,7 +324,7 @@ pub fn inspect(ctx: &MainContext, name: &UnitName) -> Result<()> {
     let unit = load_unit(ctx, name)?;
 
     let state = DeployState::load(ctx, name).with_context(|| format!("inspect unit '{name}'"))?;
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     // Taken while `unit` is still borrowed; used by the in-progress arms below.
     let readiness_port = readiness_port(&unit);
@@ -460,7 +460,7 @@ pub fn inspect(ctx: &MainContext, name: &UnitName) -> Result<()> {
 }
 
 /// Print the last run of each timer (only app units record any).
-fn print_timers(now: chrono::DateTime<Utc>, timers: &TimersState) {
+fn print_timers(now: Timestamp, timers: &TimersState) {
     const DT_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 
     for (timer, run) in &timers.timers {
@@ -468,7 +468,7 @@ fn print_timers(now: chrono::DateTime<Utc>, timers: &TimersState) {
 
         let next_run = run
             .next_run
-            .map(|f| format!("next {}", f.with_timezone(&Local).format(DT_FORMAT)));
+            .map(|f| format!("next {}", f.to_zoned_datetime(TimeZone::system()).strftime(DT_FORMAT)));
 
         match &run.outcome {
             TimerOutcome::Idle => {
@@ -610,7 +610,7 @@ pub fn timer(ctx: &MainContext, name: &UnitName, timer_name: &str) -> Result<()>
         if let Some(prev) = timers.timers.get(timer_name).cloned() {
             let msg = format!("unit '{name}' busy: deploy in progress");
 
-            let now = Utc::now();
+            let now = Timestamp::now();
             let next_run = TimerState::next_occurrence(&prev.schedule, now);
             // The attempt starts now but can't run, so record it as a failed run.
             let skipped = prev.running(now, next_run).failed(Duration::default(), msg);

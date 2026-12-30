@@ -131,15 +131,15 @@ mod tests {
     #[test]
     fn unit_name_serde_roundtrip() {
         let name = UnitName::new("pg-main").unwrap();
-        let yaml = serde_yaml::to_string(&name).unwrap();
+        let yaml = yaml_serde::to_string(&name).unwrap();
         assert_eq!(yaml.trim(), "pg-main");
-        let parsed: UnitName = serde_yaml::from_str("pg-main").unwrap();
+        let parsed: UnitName = yaml_serde::from_str("pg-main").unwrap();
         assert_eq!(parsed, name);
     }
 
     #[test]
     fn unit_name_deserialize_rejects_invalid() {
-        let err = serde_yaml::from_str::<UnitName>("Bad/Name").unwrap_err();
+        let err = yaml_serde::from_str::<UnitName>("Bad/Name").unwrap_err();
         assert!(err.to_string().contains("invalid unit name"));
     }
 }

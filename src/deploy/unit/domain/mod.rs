@@ -165,7 +165,7 @@ mod tests {
     }
 
     fn domain(yaml: &str) -> DomainConfig {
-        serde_yaml::from_str(yaml).unwrap()
+        yaml_serde::from_str(yaml).unwrap()
     }
 
     #[test]

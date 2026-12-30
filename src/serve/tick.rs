@@ -1,7 +1,4 @@
-use chrono::{
-    DateTime,
-    Utc,
-};
+use jiff::Timestamp;
 
 use crate::{
     MainContext,
@@ -15,7 +12,7 @@ use crate::{
 };
 
 pub fn tick(ctx: &MainContext) {
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     for (name, state) in DeployState::list(ctx) {
         if !state.supervised {
@@ -55,7 +52,7 @@ pub fn tick(ctx: &MainContext) {
 }
 
 /// Names of timers whose next run is at or before `now`.
-fn due_timers(timers: &TimersState, now: DateTime<Utc>) -> Vec<String> {
+fn due_timers(timers: &TimersState, now: Timestamp) -> Vec<String> {
     timers
         .timers
         .iter()
@@ -77,8 +74,8 @@ mod tests {
         expr.parse().unwrap()
     }
 
-    fn state_with(entries: Vec<(&str, Option<DateTime<Utc>>)>) -> TimersState {
-        let anchor = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).unwrap();
+    fn state_with(entries: Vec<(&str, Option<Timestamp>)>) -> TimersState {
+        let anchor = Timestamp::from_second(1_700_000_000).unwrap();
         let mut timers = BTreeMap::new();
         for (name, next_run) in entries {
             timers.insert(
@@ -92,9 +89,9 @@ mod tests {
 
     #[test]
     fn due_selects_past_and_now_excludes_future_and_none() {
-        let now = DateTime::<Utc>::from_timestamp(1_700_001_000, 0).unwrap();
-        let past = now - chrono::Duration::seconds(60);
-        let future = now + chrono::Duration::seconds(60);
+        let now = Timestamp::from_second(1_700_001_000).unwrap();
+        let past = now - jiff::SignedDuration::from_secs(60);
+        let future = now + jiff::SignedDuration::from_secs(60);
 
         let timers = state_with(vec![
             ("past", Some(past)),
@@ -110,7 +107,7 @@ mod tests {
 
     #[test]
     fn empty_state_has_nothing_due() {
-        let now = DateTime::<Utc>::from_timestamp(1_700_001_000, 0).unwrap();
+        let now = Timestamp::from_second(1_700_001_000).unwrap();
         assert!(due_timers(&state_with(vec![]), now).is_empty());
     }
 }

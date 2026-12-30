@@ -95,15 +95,15 @@ mod tests {
     #[test]
     fn host_name_serde_roundtrip() {
         let host = HostName::new("example.com").unwrap();
-        let yaml = serde_yaml::to_string(&host).unwrap();
+        let yaml = yaml_serde::to_string(&host).unwrap();
         assert_eq!(yaml.trim(), "example.com");
-        let parsed: HostName = serde_yaml::from_str("example.com").unwrap();
+        let parsed: HostName = yaml_serde::from_str("example.com").unwrap();
         assert_eq!(parsed, host);
     }
 
     #[test]
     fn host_name_deserialize_rejects_invalid() {
-        let err = serde_yaml::from_str::<HostName>("'**.x'").unwrap_err();
+        let err = yaml_serde::from_str::<HostName>("'**.x'").unwrap_err();
         assert!(err.to_string().contains("invalid host name"));
     }
 }
