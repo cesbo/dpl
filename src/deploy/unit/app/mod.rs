@@ -14,8 +14,8 @@ use std::{
     time::Duration,
 };
 
-use chrono::Utc;
 use croner::Cron;
+use jiff::Timestamp;
 use tempfile::TempDir;
 
 pub use self::model::AppConfig;
@@ -473,7 +473,7 @@ impl<'a> AppUnit<'a> {
             }
         };
 
-        timers.reconcile(&configured, Utc::now());
+        timers.reconcile(&configured, Timestamp::now());
     }
 
     /// Tear down `version` (what `dpl undeploy` removes): its container, env
@@ -977,7 +977,7 @@ mod tests {
             base: base.path().to_path_buf(),
             master_key: None,
         };
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nbuilds: []\nruntime:\n  port: 8080\n  cmd: ./run\n",
         )
         .unwrap();

@@ -18,6 +18,6 @@ pub enum ConfigError {
     Parse {
         name: String,
         #[source]
-        source: serde_yaml::Error,
+        source: yaml_serde::Error,
     },
 }

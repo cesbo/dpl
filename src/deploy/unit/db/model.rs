@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn parse_db_config() {
-        let config: DbServerConfig = serde_yaml::from_str(
+        let config: DbServerConfig = yaml_serde::from_str(
             r#"
 engine: postgresql
 version: "18"
@@ -258,7 +258,7 @@ secret: pg-pass
 
     #[test]
     fn version_defaults_when_omitted() {
-        let config: DbServerConfig = serde_yaml::from_str(
+        let config: DbServerConfig = yaml_serde::from_str(
             r#"
 engine: postgresql
 secret: pg-pass
@@ -280,7 +280,7 @@ secret: pg-pass
 
     #[test]
     fn image_override_wins() {
-        let config: DbServerConfig = serde_yaml::from_str(
+        let config: DbServerConfig = yaml_serde::from_str(
             r#"
 engine: postgresql
 version: "18"
@@ -300,7 +300,7 @@ image: ghcr.io/example/postgres:custom
 
     #[test]
     fn reject_invalid_secret_name() {
-        let err = serde_yaml::from_str::<DbServerConfig>(
+        let err = yaml_serde::from_str::<DbServerConfig>(
             r#"
 engine: postgresql
 version: "18"
@@ -327,7 +327,7 @@ secret: Bad/Name
 
     #[test]
     fn parse_db_unit_config() {
-        let config: DbConfig = serde_yaml::from_str(
+        let config: DbConfig = yaml_serde::from_str(
             r#"
 server: pg-main
 user: app1

@@ -11,7 +11,6 @@ use std::{
     },
 };
 
-use cuid::cuid2;
 use flate2::read::GzDecoder;
 use tar::EntryType;
 use thiserror::Error;
@@ -73,7 +72,7 @@ fn extract_tar_gz(archive_path: &Path, dst: &Path) -> Result<(), ArchiveError> {
             _ => {
                 return Err(ArchiveError::ReadEntry(io::Error::new(
                     io::ErrorKind::InvalidInput,
-                    format!("unsupported entry type {:?} {:?}", entry_type, &entry_path),
+                    format!("unsupported entry type {:?} {:?}", entry_type, entry_path),
                 )));
             }
         }
@@ -118,7 +117,7 @@ fn flatten_top_level(dir: &Path) -> Result<(), ArchiveError> {
         ArchiveError::Flatten(io::Error::new(io::ErrorKind::InvalidInput, "no parent dir"))
     })?;
 
-    let tmp = parent.join(format!(".flatten_{}", cuid2()));
+    let tmp = parent.join(format!(".flatten_{}", cuid2::create_id()));
 
     for entry in ignored_entries {
         remove_entry(&entry.path()).map_err(ArchiveError::Flatten)?;

@@ -28,11 +28,8 @@ use base64::{
     Engine as _,
     engine::general_purpose::STANDARD as B64,
 };
-use chrono::{
-    DateTime,
-    Utc,
-};
-use rand::RngCore;
+use jiff::Timestamp;
+use rand::Rng;
 use serde::{
     Deserialize,
     Serialize,
@@ -54,7 +51,7 @@ pub struct MasterKey {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecretMetadata {
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -223,13 +220,24 @@ pub fn remove(base: &Path, name: &SecretName) -> Result<(), SecretError> {
 }
 
 fn metadata_aad(metadata: &SecretMetadata) -> Vec<u8> {
-    format!("created_at={}", metadata.created_at.to_rfc3339()).into_bytes()
+    // Version 1 authenticates the UTC offset and exactly 0, 3, 6 or 9
+    // fractional digits. Trimming trailing zeros would invalidate old secrets.
+    let created = metadata.created_at;
+    let nanos = created.subsec_nanosecond();
+    let precision = match nanos {
+        0 => 0,
+        n if n % 1_000_000 == 0 => 3,
+        n if n % 1_000 == 0 => 6,
+        _ => 9,
+    };
+    let utc = created.display_with_offset(jiff::tz::Offset::UTC);
+    format!("created_at={utc:.precision$}").into_bytes()
 }
 
 impl MasterKey {
     pub fn generate(base: &Path) -> Self {
         let mut key = [0u8; KEY_LEN];
-        rand::thread_rng().fill_bytes(&mut key);
+        rand::rng().fill_bytes(&mut key);
         Self {
             secrets_dir: get_secrets_dir(base),
             key,
@@ -277,7 +285,7 @@ impl MasterKey {
     pub fn encrypt_to_file(&self, name: &SecretName, text: &str) -> Result<(), SecretError> {
         let path = name.file_path_in(&self.secrets_dir);
         let metadata = SecretMetadata {
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         };
         let json = self
             .encrypt(name.as_str(), &metadata, text)?
@@ -334,7 +342,7 @@ impl MasterKey {
         let cipher = Aes256Gcm::new(&self.key.into());
 
         let mut nonce_bytes = [0u8; NONCE_LEN];
-        rand::thread_rng().fill_bytes(&mut nonce_bytes);
+        rand::rng().fill_bytes(&mut nonce_bytes);
         let nonce = Nonce::from_slice(&nonce_bytes);
 
         let aad = metadata_aad(metadata);
@@ -434,9 +442,18 @@ mod tests {
 
     fn sample_metadata() -> SecretMetadata {
         SecretMetadata {
-            created_at: DateTime::parse_from_rfc3339("2026-05-09T12:34:56Z")
-                .unwrap()
-                .with_timezone(&Utc),
+            created_at: "2026-05-09T12:34:56Z".parse::<Timestamp>().unwrap(),
+        }
+    }
+
+    #[test]
+    fn metadata_aad_preserves_v1_fractional_precision() {
+        for fraction in ["", ".120", ".123400", ".123456700"] {
+            let stamp = format!("2026-05-09T12:34:56{fraction}");
+            let metadata = SecretMetadata {
+                created_at: format!("{stamp}Z").parse().unwrap(),
+            };
+            assert_eq!(metadata_aad(&metadata), format!("created_at={stamp}+00:00").as_bytes());
         }
     }
 
@@ -455,9 +472,7 @@ mod tests {
         let key = MasterKey::generate(Path::new("/tmp"));
         let metadata = sample_metadata();
         let mut file = key.encrypt("name", &metadata, "value").unwrap();
-        file.metadata.created_at = DateTime::parse_from_rfc3339("2026-05-10T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
+        file.metadata.created_at = "2026-05-10T00:00:00Z".parse::<Timestamp>().unwrap();
         assert!(key.decrypt("name", &file).is_err());
     }
 

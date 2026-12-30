@@ -71,19 +71,19 @@ mod tests {
 
     #[test]
     fn accepts_string() {
-        let w: Wrap = serde_yaml::from_str("v: \"18\"").unwrap();
+        let w: Wrap = yaml_serde::from_str("v: \"18\"").unwrap();
         assert_eq!(w.v, "18");
     }
 
     #[test]
     fn accepts_integer() {
-        let w: Wrap = serde_yaml::from_str("v: 12").unwrap();
+        let w: Wrap = yaml_serde::from_str("v: 12").unwrap();
         assert_eq!(w.v, "12");
     }
 
     #[test]
     fn accepts_float() {
-        let w: Wrap = serde_yaml::from_str("v: 8.4").unwrap();
+        let w: Wrap = yaml_serde::from_str("v: 8.4").unwrap();
         assert_eq!(w.v, "8.4");
     }
 }

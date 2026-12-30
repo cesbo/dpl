@@ -49,14 +49,14 @@ impl<'a> DbUnit<'a> {
     ) -> Result<(), DeployError> {
         let unit = UnitConfig::load(self.ctx, &self.config.server).map_err(|e| {
             DeployError::step_prepare(
-                format!("load db-server '{}' config", &self.config.server),
+                format!("load db-server '{}' config", self.config.server),
                 e,
             )
         })?;
 
         let UnitConfig::DbServer(server_config) = unit else {
             return Err(DeployError::step_prepare(
-                format!("load db-server '{}' config", &self.config.server),
+                format!("load db-server '{}' config", self.config.server),
                 ReferenceError::wrong_unit_type(self.config.server.to_string(), "db-server"),
             ));
         };
@@ -68,7 +68,7 @@ impl<'a> DbUnit<'a> {
                 DeployError::step_prepare(
                     format!(
                         "resolve secret '{}' with root password",
-                        &server_config.secret
+                        server_config.secret
                     ),
                     e,
                 )
@@ -78,7 +78,7 @@ impl<'a> DbUnit<'a> {
             DeployError::step_prepare(
                 format!(
                     "resolve secret '{}' with user password",
-                    &self.config.secret
+                    self.config.secret
                 ),
                 e,
             )

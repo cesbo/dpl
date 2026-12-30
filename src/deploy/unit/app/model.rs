@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn parse_strategy_defaults_to_replace() {
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nbuilds: []\nruntime:\n  port: 8080\n  cmd: ./run\n",
         )
         .unwrap();
@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn parse_strategy_parallel() {
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nbuilds: []\nruntime:\n  port: 8080\n  cmd: ./run\nstrategy: parallel\n",
         )
         .unwrap();
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn parse_strategy_rejects_unknown() {
         assert!(
-            serde_yaml::from_str::<AppConfig>(
+            yaml_serde::from_str::<AppConfig>(
                 "image: alpine\nbuilds: []\nruntime:\n  port: 8080\n  cmd: ./run\nstrategy: blue\n",
             )
             .is_err()
@@ -389,7 +389,7 @@ mod tests {
 
     #[test]
     fn app_unit_deps_from_env_and_builds() {
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nruntime:\n  port: 8080\n  cmd: ./run\n  env:\n    DB: \"${app-db:url}\"\n    SECRET: \"${secret:k}\"\nbuilds:\n  - env:\n      API: \"${api:url}\"\n",
         )
         .unwrap();
@@ -410,7 +410,7 @@ mod tests {
 
         // app `foo` references a `db` unit and another `app` unit. Only the db
         // is a startup dependency; the app reference is dropped.
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nruntime:\n  port: 8080\n  cmd: ./run\n  env:\n    DB: \"${db-x:url}\"\n    UPSTREAM: \"${other-app:url}\"\nbuilds: []\n",
         )
         .unwrap();
@@ -437,7 +437,7 @@ mod tests {
     fn db_server_deps_maps_db_to_server() {
         use tempfile::TempDir;
 
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nruntime:\n  port: 8080\n  cmd: ./run\n  env:\n    DB: \"${db-x:url}\"\nbuilds: []\n",
         )
         .unwrap();
@@ -462,7 +462,7 @@ mod tests {
         use tempfile::TempDir;
 
         // Two databases on the same server collapse to one gate entry.
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nruntime:\n  port: 8080\n  cmd: ./run\n  env:\n    A: \"${db-a:url}\"\n    B: \"${db-b:url}\"\nbuilds: []\n",
         )
         .unwrap();
@@ -668,7 +668,7 @@ mod tests {
     #[test]
     fn parse_static_app_without_runtime() {
         // A build-and-export unit: no `runtime`, no `port`.
-        let config: UnitConfig = serde_yaml::from_str(
+        let config: UnitConfig = yaml_serde::from_str(
             "type: app\nimage: alpine\nbuilds:\n  - files: [\"*\"]\n    script: npm run build\nexports:\n  - source: /app/dist\n    path: /\n",
         )
         .unwrap();
@@ -682,7 +682,7 @@ mod tests {
 
     #[test]
     fn parse_export_rejects_relative_source() {
-        let err = serde_yaml::from_str::<UnitConfig>(
+        let err = yaml_serde::from_str::<UnitConfig>(
             "type: app\nimage: alpine\nbuilds: []\nexports:\n  - source: dist\n    path: /\n",
         )
         .unwrap_err();
@@ -696,7 +696,7 @@ mod tests {
 
     #[test]
     fn parse_export_rejects_root_source() {
-        let err = serde_yaml::from_str::<UnitConfig>(
+        let err = yaml_serde::from_str::<UnitConfig>(
             "type: app\nimage: alpine\nbuilds: []\nexports:\n  - source: /\n    path: /\n",
         )
         .unwrap_err();
@@ -710,7 +710,7 @@ mod tests {
 
     #[test]
     fn parse_export_rejects_single_quote_in_source() {
-        let err = serde_yaml::from_str::<UnitConfig>(
+        let err = yaml_serde::from_str::<UnitConfig>(
             "type: app\nimage: alpine\nbuilds: []\nexports:\n  - source: /app/it''s-static\n    path: /\n",
         )
         .unwrap_err();
@@ -724,7 +724,7 @@ mod tests {
 
     #[test]
     fn parse_export_rejects_single_quote_in_path() {
-        let err = serde_yaml::from_str::<UnitConfig>(
+        let err = yaml_serde::from_str::<UnitConfig>(
             "type: app\nimage: alpine\nbuilds: []\nexports:\n  - source: /app/static\n    path: /it''s-static\n",
         )
         .unwrap_err();
@@ -738,7 +738,7 @@ mod tests {
 
     #[test]
     fn parse_volume_rejects_relative_path() {
-        let err = serde_yaml::from_str::<UnitConfig>(
+        let err = yaml_serde::from_str::<UnitConfig>(
             "type: app\nimage: alpine\nbuilds: []\nvolumes:\n  - source: app-data\n    path: data\nruntime:\n  port: 8080\n  cmd: ./run\n",
         )
         .unwrap_err();
@@ -752,7 +752,7 @@ mod tests {
 
     #[test]
     fn parse_volume_rejects_root_path() {
-        let err = serde_yaml::from_str::<UnitConfig>(
+        let err = yaml_serde::from_str::<UnitConfig>(
             "type: app\nimage: alpine\nbuilds: []\nvolumes:\n  - source: app-data\n    path: /\nruntime:\n  port: 8080\n  cmd: ./run\n",
         )
         .unwrap_err();
@@ -806,7 +806,7 @@ mod tests {
     #[test]
     fn parse_runtime_without_port() {
         // A worker: a long-running service that listens on nothing.
-        let config: UnitConfig = serde_yaml::from_str(
+        let config: UnitConfig = yaml_serde::from_str(
             "type: app\nimage: alpine\nbuilds: []\nruntime:\n  cmd: ./worker\n",
         )
         .unwrap();
@@ -844,7 +844,7 @@ mod tests {
     #[test]
     fn portless_runtime_env_refs_still_resolve() {
         // Dropping the port must not change dependency discovery.
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nbuilds: []\nruntime:\n  cmd: ./worker\n  env:\n    DB: \"${db-x:url}\"\n",
         )
         .unwrap();
@@ -856,10 +856,10 @@ mod tests {
 
     #[test]
     fn parse_expect_and_default_absent() {
-        let absent: AppConfig = serde_yaml::from_str("image: alpine\nbuilds: []\n").unwrap();
+        let absent: AppConfig = yaml_serde::from_str("image: alpine\nbuilds: []\n").unwrap();
         assert!(absent.expect.is_none());
 
-        let config: AppConfig = serde_yaml::from_str(
+        let config: AppConfig = yaml_serde::from_str(
             "image: alpine\nbuilds: []\nexpect:\n  path: package.json\n  contains: '\"name\": \"foo-app\"'\n",
         )
         .unwrap();

@@ -16,13 +16,13 @@ use anyhow::{
     Result,
     bail,
 };
-use chrono::Utc;
 use clap::Subcommand;
 use dialoguer::Confirm;
 use flate2::{
     Compression,
     write::GzEncoder,
 };
+use jiff::Timestamp;
 
 use crate::{
     MainContext,
@@ -204,7 +204,7 @@ fn drop(ctx: &MainContext, name: &UnitName, yes: bool) -> Result<()> {
             .interact()?;
 
     if make_backup {
-        let stamp = Utc::now().format("%Y%m%d-%H%M%S");
+        let stamp = Timestamp::now().strftime("%Y%m%d-%H%M%S");
         let backup_dir = ctx.backup_dir();
         fs::create_dir_all(&backup_dir)?;
         let path = backup_dir.join(format!("{name}-{stamp}.sql.gz"));

@@ -106,15 +106,15 @@ mod tests {
     #[test]
     fn route_location_serde_roundtrip() {
         let location = RouteLocation::new("/api").unwrap();
-        let yaml = serde_yaml::to_string(&location).unwrap();
+        let yaml = yaml_serde::to_string(&location).unwrap();
         assert_eq!(yaml.trim(), "/api");
-        let parsed: RouteLocation = serde_yaml::from_str("/api").unwrap();
+        let parsed: RouteLocation = yaml_serde::from_str("/api").unwrap();
         assert_eq!(parsed, location);
     }
 
     #[test]
     fn route_location_deserialize_rejects_invalid() {
-        let err = serde_yaml::from_str::<RouteLocation>("api").unwrap_err();
+        let err = yaml_serde::from_str::<RouteLocation>("api").unwrap_err();
         assert!(err.to_string().contains("invalid route location"));
     }
 }
