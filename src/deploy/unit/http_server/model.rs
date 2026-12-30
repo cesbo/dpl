@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn parse_minimal_config_uses_defaults() {
-        let config: HttpServerConfig = serde_yaml::from_str("{}").unwrap();
+        let config: HttpServerConfig = yaml_serde::from_str("{}").unwrap();
         assert_eq!(config.image, DEFAULT_IMAGE);
         assert_eq!(config.http_port, HttpPort::Port(DEFAULT_HTTP_PORT));
         assert!(config.listen.is_none());
@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn parse_full_config() {
-        let config: HttpServerConfig = serde_yaml::from_str(
+        let config: HttpServerConfig = yaml_serde::from_str(
             r#"
 image: docker.io/library/nginx:1.27
 http_port: 8080
@@ -364,7 +364,7 @@ access_log:
 
     #[test]
     fn reject_https_port() {
-        let err = serde_yaml::from_str::<HttpServerConfig>("https_port: 443\n").unwrap_err();
+        let err = yaml_serde::from_str::<HttpServerConfig>("https_port: 443\n").unwrap_err();
         assert!(
             err.to_string().contains("unknown field"),
             "unexpected error: {err}"
@@ -373,21 +373,21 @@ access_log:
 
     #[test]
     fn parse_http_port_false_as_disabled() {
-        let config: HttpServerConfig = serde_yaml::from_str("http_port: false\n").unwrap();
+        let config: HttpServerConfig = yaml_serde::from_str("http_port: false\n").unwrap();
         assert_eq!(config.http_port, HttpPort::Disabled);
         assert!(!config.publishes_host_port());
     }
 
     #[test]
     fn parse_http_port_null_as_disabled() {
-        let config: HttpServerConfig = serde_yaml::from_str("http_port: null\n").unwrap();
+        let config: HttpServerConfig = yaml_serde::from_str("http_port: null\n").unwrap();
         assert_eq!(config.http_port, HttpPort::Disabled);
         assert!(!config.publishes_host_port());
     }
 
     #[test]
     fn reject_http_port_true() {
-        let err = serde_yaml::from_str::<HttpServerConfig>("http_port: true\n").unwrap_err();
+        let err = yaml_serde::from_str::<HttpServerConfig>("http_port: true\n").unwrap_err();
         assert!(
             err.to_string().contains("must be a port number or false"),
             "unexpected error: {err}"
@@ -396,7 +396,7 @@ access_log:
 
     #[test]
     fn parse_partial_access_log_config_uses_defaults() {
-        let config: HttpServerConfig = serde_yaml::from_str(
+        let config: HttpServerConfig = yaml_serde::from_str(
             r#"
 access_log:
   max_files: 3
@@ -413,7 +413,7 @@ access_log:
 
     #[test]
     fn reject_unknown_field() {
-        let err = serde_yaml::from_str::<HttpServerConfig>("port: 80\n").unwrap_err();
+        let err = yaml_serde::from_str::<HttpServerConfig>("port: 80\n").unwrap_err();
         assert!(
             err.to_string().contains("unknown field"),
             "unexpected error: {err}"
@@ -423,7 +423,7 @@ access_log:
     #[test]
     fn listen_replaces_the_default_publish() {
         let config: HttpServerConfig =
-            serde_yaml::from_str("listen: \"[2001:db8::1]:8080\"\n").unwrap();
+            yaml_serde::from_str("listen: \"[2001:db8::1]:8080\"\n").unwrap();
         assert_eq!(config.http_port, HttpPort::Disabled);
         assert_eq!(
             config.listen,
@@ -441,18 +441,18 @@ access_log:
 
     #[test]
     fn listen_false_publishes_nothing() {
-        let config: HttpServerConfig = serde_yaml::from_str("listen: false\n").unwrap();
+        let config: HttpServerConfig = yaml_serde::from_str("listen: false\n").unwrap();
         assert_eq!(config.http_port, HttpPort::Disabled);
         assert!(config.listen.is_none());
         assert!(!config.publishes_host_port());
 
-        let config: HttpServerConfig = serde_yaml::from_str("listen: null\n").unwrap();
+        let config: HttpServerConfig = yaml_serde::from_str("listen: null\n").unwrap();
         assert!(!config.publishes_host_port());
     }
 
     #[test]
     fn reject_listen_true() {
-        let err = serde_yaml::from_str::<HttpServerConfig>("listen: true\n").unwrap_err();
+        let err = yaml_serde::from_str::<HttpServerConfig>("listen: true\n").unwrap_err();
         assert!(
             err.to_string().contains("must be an address or false"),
             "unexpected error: {err}"
@@ -462,7 +462,7 @@ access_log:
     #[test]
     fn listen_with_http_port_false_publishes_only_the_address() {
         let config: HttpServerConfig =
-            serde_yaml::from_str("http_port: false\nlisten: \"192.0.2.10:80\"\n").unwrap();
+            yaml_serde::from_str("http_port: false\nlisten: \"192.0.2.10:80\"\n").unwrap();
         assert_eq!(config.http_port, HttpPort::Disabled);
         assert_eq!(
             config.listen,
@@ -476,16 +476,16 @@ access_log:
     #[test]
     fn listen_round_trip() {
         let config: HttpServerConfig =
-            serde_yaml::from_str("listen: \"[2001:db8::1]:8080\"\n").unwrap();
-        let yaml = serde_yaml::to_string(&config).unwrap();
+            yaml_serde::from_str("listen: \"[2001:db8::1]:8080\"\n").unwrap();
+        let yaml = yaml_serde::to_string(&config).unwrap();
         assert!(yaml.contains("[2001:db8::1]:8080"), "{yaml}");
-        let again: HttpServerConfig = serde_yaml::from_str(&yaml).unwrap();
+        let again: HttpServerConfig = yaml_serde::from_str(&yaml).unwrap();
         assert_eq!(config, again);
     }
 
     #[test]
     fn reject_listen_with_an_explicit_port() {
-        let err = serde_yaml::from_str::<HttpServerConfig>(
+        let err = yaml_serde::from_str::<HttpServerConfig>(
             "http_port: 80\nlisten: \"[2001:db8::1]:80\"\n",
         )
         .unwrap_err();
@@ -498,7 +498,7 @@ access_log:
     #[test]
     fn reject_listen_port_zero() {
         let err =
-            serde_yaml::from_str::<HttpServerConfig>("listen: \"[2001:db8::1]:0\"\n").unwrap_err();
+            yaml_serde::from_str::<HttpServerConfig>("listen: \"[2001:db8::1]:0\"\n").unwrap_err();
         assert!(
             err.to_string().contains("port must not be 0"),
             "unexpected error: {err}"
@@ -507,7 +507,7 @@ access_log:
 
     #[test]
     fn reject_listen_interface_name() {
-        let err = serde_yaml::from_str::<HttpServerConfig>("listen: eth0\n").unwrap_err();
+        let err = yaml_serde::from_str::<HttpServerConfig>("listen: eth0\n").unwrap_err();
         assert!(
             err.to_string().contains("invalid address"),
             "unexpected error: {err}"
@@ -517,7 +517,7 @@ access_log:
     #[test]
     fn reject_listen_without_brackets() {
         let err =
-            serde_yaml::from_str::<HttpServerConfig>("listen: \"2001:db8::1:80\"\n").unwrap_err();
+            yaml_serde::from_str::<HttpServerConfig>("listen: \"2001:db8::1:80\"\n").unwrap_err();
         assert!(
             err.to_string().contains("expected `[2001:db8::1]:80`"),
             "unexpected error: {err}"
@@ -526,7 +526,7 @@ access_log:
 
     #[test]
     fn reject_listen_zone() {
-        let err = serde_yaml::from_str::<HttpServerConfig>("listen: \"[fe80::1%eth0]:80\"\n")
+        let err = yaml_serde::from_str::<HttpServerConfig>("listen: \"[fe80::1%eth0]:80\"\n")
             .unwrap_err();
         assert!(
             err.to_string().contains("interface zone"),
@@ -537,7 +537,7 @@ access_log:
     #[test]
     fn reject_listen_multicast() {
         let err =
-            serde_yaml::from_str::<HttpServerConfig>("listen: \"[ff02::1]:80\"\n").unwrap_err();
+            yaml_serde::from_str::<HttpServerConfig>("listen: \"[ff02::1]:80\"\n").unwrap_err();
         assert!(
             err.to_string().contains("unicast"),
             "unexpected error: {err}"
@@ -546,7 +546,7 @@ access_log:
 
     #[test]
     fn reject_listen_mapping() {
-        let err = serde_yaml::from_str::<HttpServerConfig>(
+        let err = yaml_serde::from_str::<HttpServerConfig>(
             "listen:\n  address: \"2001:db8::1\"\n  port: 80\n",
         )
         .unwrap_err();

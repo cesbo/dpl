@@ -56,7 +56,7 @@ impl<'a> DbServerUnit<'a> {
     /// engine accepts connections.
     pub fn deploy(self, state: &mut DeployState) -> Result<(), DeployError> {
         let root_password = self.ctx.resolve_secret(&self.config.secret).map_err(|e| {
-            DeployError::step_prepare(format!("resolve secret '{}'", &self.config.secret), e)
+            DeployError::step_prepare(format!("resolve secret '{}'", self.config.secret), e)
         })?;
 
         let image = self.config.image();

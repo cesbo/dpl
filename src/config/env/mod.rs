@@ -62,14 +62,14 @@ mod tests {
 
     #[test]
     fn deserialize_unquoted_integer() {
-        let list: EnvList = serde_yaml::from_str("DB_PORT: 5432").unwrap();
+        let list: EnvList = yaml_serde::from_str("DB_PORT: 5432").unwrap();
         let resolved = list.resolve(&MainContext::default(), "env").unwrap();
         assert_eq!(resolved.get("DB_PORT").map(String::as_str), Some("5432"));
     }
 
     #[test]
     fn deserialize_unquoted_bool_and_float() {
-        let list: EnvList = serde_yaml::from_str("DEBUG: true\nRATIO: 0.5\n").unwrap();
+        let list: EnvList = yaml_serde::from_str("DEBUG: true\nRATIO: 0.5\n").unwrap();
         let resolved = list.resolve(&MainContext::default(), "env").unwrap();
         assert_eq!(resolved.get("DEBUG").map(String::as_str), Some("true"));
         assert_eq!(resolved.get("RATIO").map(String::as_str), Some("0.5"));
@@ -77,13 +77,13 @@ mod tests {
 
     #[test]
     fn deserialize_rejects_template_syntax_error() {
-        let err = serde_yaml::from_str::<EnvList>("BAD: \"${secret:}\"").unwrap_err();
+        let err = yaml_serde::from_str::<EnvList>("BAD: \"${secret:}\"").unwrap_err();
         assert!(err.to_string().contains("malformed reference"));
     }
 
     #[test]
     fn unit_refs_across_entries_skipping_secrets() {
-        let list: EnvList = serde_yaml::from_str(
+        let list: EnvList = yaml_serde::from_str(
             "DB_URL: \"${app-db:url}\"\nCACHE: \"${secret:redis}\"\nUPSTREAM: \"${api:url}\"\n",
         )
         .unwrap();

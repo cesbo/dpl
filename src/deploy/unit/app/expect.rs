@@ -230,11 +230,11 @@ mod tests {
     use super::*;
 
     fn parsed(yaml: &str) -> ExpectConfig {
-        serde_yaml::from_str(yaml).unwrap()
+        yaml_serde::from_str(yaml).unwrap()
     }
 
     fn parse_err(yaml: &str) -> String {
-        serde_yaml::from_str::<ExpectConfig>(yaml)
+        yaml_serde::from_str::<ExpectConfig>(yaml)
             .unwrap_err()
             .to_string()
     }

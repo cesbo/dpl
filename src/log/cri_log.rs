@@ -18,10 +18,7 @@ use std::{
     thread,
 };
 
-use chrono::{
-    SecondsFormat,
-    Utc,
-};
+use jiff::Timestamp;
 
 const MAX_SIZE: u64 = 20 * 1024 * 1024;
 const MAX_FILES: u32 = 1;
@@ -146,7 +143,7 @@ impl CriLog {
                 buf.pop();
             }
 
-            let ts = Utc::now().to_rfc3339_opts(SecondsFormat::Nanos, true);
+            let ts = format!("{:.9}", Timestamp::now());
             let msg = String::from_utf8_lossy(map(&buf));
             let record = match &self.label {
                 Some(label) => format!("{ts} {stream} {tag} {label} {msg}\n"),

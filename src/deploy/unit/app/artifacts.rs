@@ -156,7 +156,7 @@ mod tests {
                 BuildConfig {
                     description: None,
                     files: vec!["test.txt".to_owned()],
-                    env: serde_yaml::from_str("DB: \"${main-db:url}\"\nCACHE: \"${cache-db:url}\"")
+                    env: yaml_serde::from_str("DB: \"${main-db:url}\"\nCACHE: \"${cache-db:url}\"")
                         .unwrap(),
                     script: None,
                 },
@@ -164,13 +164,13 @@ mod tests {
                 BuildConfig {
                     description: None,
                     files: vec!["*".to_owned()],
-                    env: serde_yaml::from_str("SITE_ID: hello-world").unwrap(),
+                    env: yaml_serde::from_str("SITE_ID: hello-world").unwrap(),
                     script: Some("npm run build".to_owned()),
                 },
             ],
             runtime: Some(RuntimeConfig {
                 port: Some(8080),
-                env: serde_yaml::from_str("PORT: 8080\nNODE_ENV: production\n").unwrap(),
+                env: yaml_serde::from_str("PORT: 8080\nNODE_ENV: production\n").unwrap(),
                 init: Some("npm run static-generate\nnpm run migrate".to_owned()),
                 cmd: "demo-server".to_owned(),
             }),

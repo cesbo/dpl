@@ -5,7 +5,6 @@ edition = "2024"
 description = "Single-binary deploy CLI and local supervisor for web apps, databases and HTTP servers on top of podman"
 license = "MIT"
 repository = "https://github.com/cesbo/dpl"
-homepage = "https://dpl.cesbo.com"
 documentation = "https://dpl.cesbo.com"
 readme = "README.md"
 keywords = ["deploy", "podman", "devops", "cli", "supervisor"]
@@ -14,29 +13,28 @@ categories = ["command-line-utilities", "development-tools"]
 [dependencies]
 aes-gcm = "0.10"
 anyhow = "1"
-base64 = "0.22"
-chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
-console = "0.15"
-croner = { version = "3", features = ["serde"] }
-cuid = "1.3"
-dialoguer = { version = "0.11", features = ["fuzzy-select"] }
+console = "0.16"
+croner = { version = "5.1", default-features = false, features = ["jiff", "serde"] }
+cuid2 = "0.1"
+dialoguer = { version = "0.12", features = ["fuzzy-select"] }
 flate2 = "1"
 fs4 = "0.13"
-indicatif = "0.17"
+indicatif = "0.18"
+jiff = { version = "1", features = ["serde"] }
 minijinja = "2.12.0"
 percent-encoding = "2.3.2"
-rand = "0.8"
-scopeguard = "1"
+rand = "0.10"
 sea-query = { version = "0.32", default-features = false, features = ["backend-postgres", "backend-mysql"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1"
-serde_yaml = "0.9.34"
 signal-hook = "0.4.4"
 tar = "0.4"
 tempfile = "3"
 thiserror = "2"
 ureq = { version = "3", features = ["json"] }
+yaml_serde = "0.10"
 
 [profile.release]
 codegen-units = 1

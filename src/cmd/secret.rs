@@ -18,8 +18,8 @@ use dialoguer::{
     Password,
 };
 use rand::{
-    Rng,
-    distributions::Alphanumeric,
+    RngExt,
+    distr::Alphanumeric,
 };
 
 use crate::{
@@ -161,7 +161,7 @@ pub fn prompt_value_or_random() -> Result<String> {
         .interact()?;
 
     if value.is_empty() {
-        let value = rand::thread_rng()
+        let value = rand::rng()
             .sample_iter(&Alphanumeric)
             .take(RANDOM_SECRET_LEN)
             .map(char::from)

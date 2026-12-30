@@ -125,15 +125,15 @@ mod tests {
     #[test]
     fn secret_name_serde_roundtrip() {
         let name = SecretName::new("db/prod-password").unwrap();
-        let yaml = serde_yaml::to_string(&name).unwrap();
+        let yaml = yaml_serde::to_string(&name).unwrap();
         assert_eq!(yaml.trim(), "db/prod-password");
-        let parsed: SecretName = serde_yaml::from_str("db/prod-password").unwrap();
+        let parsed: SecretName = yaml_serde::from_str("db/prod-password").unwrap();
         assert_eq!(parsed, name);
     }
 
     #[test]
     fn secret_name_deserialize_rejects_invalid() {
-        let err = serde_yaml::from_str::<SecretName>("Bad/Name").unwrap_err();
+        let err = yaml_serde::from_str::<SecretName>("Bad/Name").unwrap_err();
         assert!(err.to_string().contains("invalid secret name"));
     }
 

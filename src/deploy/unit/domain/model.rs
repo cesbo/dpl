@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn domain_unit_deps_from_routes() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /api\n    kind: reverse_proxy\n    target: \"${backend:url}\"\n  - location: /app\n    kind: uwsgi\n    target: \"${worker:socket}\"\n  - location: /php\n    kind: fastcgi\n    target: \"${phpfpm:socket}\"\n  - location: /static\n    kind: serve_files\n    root: \"${assets:export}\"\n  - location: /lit\n    kind: serve_files\n    root: \"/var/www/site\"\n",
         )
         .unwrap();
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn domain_exported_apps_only_serve_files_export_refs() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /api\n    kind: reverse_proxy\n    target: \"${backend:url}\"\n  - location: /static\n    kind: serve_files\n    root: \"${assets:export}\"\n  - location: /lit\n    kind: serve_files\n    root: \"/var/www/site\"\n  - location: /blog\n    kind: serve_files\n    root: \"${blog:export}\"\n",
         )
         .unwrap();
@@ -239,7 +239,7 @@ mod tests {
     fn parse_redirect_route_permanent_default_and_explicit() {
         // Bare `$request_uri` passes through verbatim - target is a plain String,
         // so no `$$` escaping is needed for nginx runtime variables.
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /old\n    kind: redirect\n    target: \"https://example.com$request_uri\"\n  - location: /moved\n    kind: redirect\n    target: \"https://example.com/new\"\n    permanent: true\n",
         )
         .unwrap();
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn parse_redirect_route_with_exact_location() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -289,7 +289,7 @@ routes:
     fn redirect_target_is_literal_and_yields_no_unit_deps() {
         // `${backend:url}`-looking text in a redirect target is literal, not a
         // reference - it contributes nothing to unit_deps.
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /go\n    kind: redirect\n    target: \"${backend:url}\"\n",
         )
         .unwrap();
@@ -298,7 +298,7 @@ routes:
 
     #[test]
     fn parse_return_route_with_and_without_body() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /health\n    kind: return\n    status: 200\n    body: ok\n  - location: /gone\n    kind: return\n    status: 410\n",
         )
         .unwrap();
@@ -323,7 +323,7 @@ routes:
     fn return_body_is_literal_and_yields_no_unit_deps() {
         // `${backend:url}`-looking text in a return body is a plain String, not a
         // reference - it contributes nothing to unit_deps.
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /v\n    kind: return\n    status: 200\n    body: \"${backend:url}\"\n",
         )
         .unwrap();
@@ -332,7 +332,7 @@ routes:
 
     #[test]
     fn parse_reverse_proxy_websocket_default_and_explicit() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /plain\n    kind: reverse_proxy\n    target: \"http://127.0.0.1:8000\"\n  - location: /ws\n    kind: reverse_proxy\n    target: \"http://127.0.0.1:9000\"\n    websocket: true\n",
         )
         .unwrap();
@@ -349,7 +349,7 @@ routes:
 
     #[test]
     fn parse_route_custom_config() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -376,7 +376,7 @@ routes:
 
     #[test]
     fn parse_fastcgi_route() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nroutes:\n  - location: /php\n    kind: fastcgi\n    target: \"unix:/run/php-fpm.sock\"\n",
         )
         .unwrap();
@@ -394,7 +394,7 @@ routes:
 
     #[test]
     fn parse_fastcgi_route_with_regex_location() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -417,7 +417,7 @@ routes:
 
     #[test]
     fn parse_domain_config_with_custom_proxy() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -467,7 +467,7 @@ routes:
 
     #[test]
     fn parse_cloudflare_tunnel_proxy() {
-        let config: DomainConfig = serde_yaml::from_str(
+        let config: DomainConfig = yaml_serde::from_str(
             "server: web\nhosts:\n  - example.com\nproxy:\n  type: cloudflare-tunnel\n",
         )
         .unwrap();
@@ -477,14 +477,14 @@ routes:
     #[test]
     fn parse_bunny_proxy() {
         let config: DomainConfig =
-            serde_yaml::from_str("server: web\nhosts:\n  - example.com\nproxy:\n  type: bunny\n")
+            yaml_serde::from_str("server: web\nhosts:\n  - example.com\nproxy:\n  type: bunny\n")
                 .unwrap();
         assert_eq!(config.proxy, Some(ProxyConfig::Bunny));
     }
 
     #[test]
     fn reject_custom_proxy_without_ip() {
-        let _result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let _result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -502,7 +502,7 @@ proxy:
 
     #[test]
     fn reject_missing_hosts() {
-        let result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 routes:
@@ -517,7 +517,7 @@ routes:
 
     #[test]
     fn reject_empty_hosts() {
-        let _result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let _result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 hosts: []
@@ -534,7 +534,7 @@ routes:
 
     #[test]
     fn reject_route_with_no_action() {
-        let result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -549,7 +549,7 @@ routes:
 
     #[test]
     fn reject_route_with_unknown_kind() {
-        let result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -566,7 +566,7 @@ routes:
 
     #[test]
     fn reject_serve_files_without_root() {
-        let result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -583,7 +583,7 @@ routes:
 
     #[test]
     fn reject_unknown_field_on_serve_files() {
-        let result: Result<DomainConfig, _> = serde_yaml::from_str(
+        let result: Result<DomainConfig, _> = yaml_serde::from_str(
             r#"
 server: web
 hosts:
@@ -616,7 +616,7 @@ routes:
             "type: app\nimage: alpine\nbuilds: []\nruntime:\n  port: 8080\n  cmd: ./run\n",
         );
         let config: DomainConfig =
-            serde_yaml::from_str("server: nginx\nhosts:\n  - example.com\nroutes: []\n").unwrap();
+            yaml_serde::from_str("server: nginx\nhosts:\n  - example.com\nroutes: []\n").unwrap();
 
         let err = config.validate_references(&ctx).unwrap_err();
         assert!(matches!(&err.trail[0], Location::Field { path } if path == "server"));
@@ -641,7 +641,7 @@ routes:
         };
         ctx.write_test_unit("nginx", "type: http-server\n");
         let config: DomainConfig =
-            serde_yaml::from_str("server: nginx\nhosts:\n  - example.com\nroutes: []\n").unwrap();
+            yaml_serde::from_str("server: nginx\nhosts:\n  - example.com\nroutes: []\n").unwrap();
 
         config.validate_references(&ctx).unwrap();
     }

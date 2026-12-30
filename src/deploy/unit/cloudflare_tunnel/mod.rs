@@ -75,7 +75,7 @@ impl<'a> CloudflareTunnelUnit<'a> {
     /// Hand the connector off to `dpl serve` and wait until it stays running.
     pub fn deploy(self, state: &mut DeployState) -> Result<(), DeployError> {
         let token = self.ctx.resolve_secret(&self.config.secret).map_err(|e| {
-            DeployError::step_prepare(format!("resolve secret '{}'", &self.config.secret), e)
+            DeployError::step_prepare(format!("resolve secret '{}'", self.config.secret), e)
         })?;
 
         if !image_exists(&self.config.image) {
@@ -150,7 +150,7 @@ mod tests {
     #[test]
     fn parse_defaults() {
         let config: CloudflareTunnelConfig =
-            serde_yaml::from_str("secret: cf-tunnel-token\n").unwrap();
+            yaml_serde::from_str("secret: cf-tunnel-token\n").unwrap();
         assert_eq!(config.image, DEFAULT_IMAGE);
         assert_eq!(config.secret.as_str(), "cf-tunnel-token");
     }
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn reject_unknown_field() {
         let err =
-            serde_yaml::from_str::<CloudflareTunnelConfig>("secret: cf-tunnel-token\nport: 80\n")
+            yaml_serde::from_str::<CloudflareTunnelConfig>("secret: cf-tunnel-token\nport: 80\n")
                 .unwrap_err();
         assert!(
             err.to_string().contains("unknown field"),
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn secret_is_required() {
-        let err = serde_yaml::from_str::<CloudflareTunnelConfig>("image: x\n").unwrap_err();
+        let err = yaml_serde::from_str::<CloudflareTunnelConfig>("image: x\n").unwrap_err();
         assert!(
             err.to_string().contains("missing field `secret`"),
             "unexpected error: {err}"

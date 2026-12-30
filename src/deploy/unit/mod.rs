@@ -73,7 +73,7 @@ impl UnitConfig {
                 }
             }
         })?;
-        serde_yaml::from_str(&content).map_err(|err| ConfigError::Parse {
+        yaml_serde::from_str(&content).map_err(|err| ConfigError::Parse {
             name: name.to_string(),
             source: err,
         })
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn parse_domain_unit_config() {
-        let config: UnitConfig = serde_yaml::from_str(
+        let config: UnitConfig = yaml_serde::from_str(
             r#"
 type: domain
 server: nginx
@@ -304,7 +304,7 @@ routes:
 
     #[test]
     fn parse_http_server_unit_config() {
-        let config: UnitConfig = serde_yaml::from_str(
+        let config: UnitConfig = yaml_serde::from_str(
             r#"
 type: http-server
 image: docker.io/library/nginx:1.27
@@ -327,7 +327,7 @@ access_log:
 
     #[test]
     fn parse_http_server_unit_config_defaults() {
-        let config: UnitConfig = serde_yaml::from_str("type: http-server\n").unwrap();
+        let config: UnitConfig = yaml_serde::from_str("type: http-server\n").unwrap();
 
         let UnitConfig::HttpServer(http) = &config else {
             panic!("expected http-server variant");
@@ -340,7 +340,7 @@ access_log:
 
     #[test]
     fn parse_db_server_unit_config() {
-        let config: UnitConfig = serde_yaml::from_str(
+        let config: UnitConfig = yaml_serde::from_str(
             r#"
 type: db-server
 engine: postgresql
@@ -360,7 +360,7 @@ secret: pg-pass
     #[test]
     fn parse_cloudflare_tunnel_unit_config() {
         let config: UnitConfig =
-            serde_yaml::from_str("type: cloudflare-tunnel\nsecret: cf-tunnel-token\n").unwrap();
+            yaml_serde::from_str("type: cloudflare-tunnel\nsecret: cf-tunnel-token\n").unwrap();
 
         let UnitConfig::CloudflareTunnel(tunnel) = &config else {
             panic!("expected cloudflare-tunnel variant");
@@ -563,7 +563,7 @@ secret: pg-pass
 
     #[test]
     fn kind_display_qualifies_app_with_its_shape() {
-        let app = |yaml: &str| -> UnitConfig { serde_yaml::from_str(yaml).unwrap() };
+        let app = |yaml: &str| -> UnitConfig { yaml_serde::from_str(yaml).unwrap() };
 
         assert_eq!(
             app("type: app\nimage: alpine\nbuilds: []\nruntime:\n  port: 8080\n  cmd: ./run\n")
@@ -582,14 +582,14 @@ secret: pg-pass
 
         // Other kinds print bare.
         let domain: UnitConfig =
-            serde_yaml::from_str("type: domain\nserver: nginx\nhosts: [\"example.com\"]\n")
+            yaml_serde::from_str("type: domain\nserver: nginx\nhosts: [\"example.com\"]\n")
                 .unwrap();
         assert_eq!(domain.kind_display(), "domain");
     }
 
     #[test]
     fn parse_app_unit_config_with_secret_template() {
-        let config: UnitConfig = serde_yaml::from_str(
+        let config: UnitConfig = yaml_serde::from_str(
             r#"
 type: app
 image: alpine

@@ -15,11 +15,8 @@ use std::{
     path::PathBuf,
 };
 
-use chrono::{
-    DateTime,
-    Utc,
-};
 use fs4::fs_std::FileExt;
+use jiff::Timestamp;
 use serde::{
     Deserialize,
     Serialize,
@@ -130,7 +127,7 @@ pub struct DeployFailure {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct DeployState {
     /// Timestamp of the most recent deploy attempt event.
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Timestamp,
 
     /// Type of the unit for the latest deploy attempt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,7 +202,7 @@ impl DeployState {
             Ok(content) => content,
             Err(err) if err.kind() == io::ErrorKind::NotFound => {
                 return Ok(DeployState {
-                    updated_at: Utc::now(),
+                    updated_at: Timestamp::now(),
                     kind: None,
                     active_version: None,
                     last_version: 0,
@@ -306,7 +303,7 @@ impl DeployState {
         self.kind = Some(kind.into());
         self.last_version = next_version;
         self.last_status = DeployStatus::Building;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         self.failure = None;
         self.source_version = None;
         self.candidate_version = None;
@@ -332,7 +329,7 @@ impl DeployState {
     /// Marks the latest deploy attempt failed.
     pub fn set_failed(&mut self, stage: DeployStage, message: String) {
         self.last_status = DeployStatus::Failed;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         self.failure = Some(DeployFailure {
             stage,
             error: message,
@@ -345,7 +342,7 @@ impl DeployState {
         self.active_version = Some(self.last_version);
         self.last_status = DeployStatus::Check;
         self.supervised = true;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         self.failure = None;
         let _ = self.save();
     }
@@ -364,7 +361,7 @@ impl DeployState {
         self.candidate_version = Some(self.last_version);
         self.last_status = DeployStatus::Check;
         self.supervised = true;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         self.failure = None;
         let _ = self.save();
     }
@@ -373,7 +370,7 @@ impl DeployState {
     pub fn promote_candidate(&mut self) -> Option<u32> {
         let previous = self.active_version;
         self.active_version = self.candidate_version.take();
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         let _ = self.save();
         previous
     }
@@ -382,7 +379,7 @@ impl DeployState {
     pub fn revert_candidate(&mut self, active: Option<u32>) {
         self.active_version = active;
         self.candidate_version = None;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         let _ = self.save();
     }
 
@@ -396,7 +393,7 @@ impl DeployState {
     pub fn set_ready(&mut self) {
         self.active_version = Some(self.last_version);
         self.last_status = DeployStatus::Ready;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
         self.failure = None;
         let _ = self.save();
     }
@@ -421,7 +418,7 @@ impl DeployState {
             self.supervised = false;
             self.start_after = Vec::new();
             self.failure = None;
-            self.updated_at = Utc::now();
+            self.updated_at = Timestamp::now();
             self.save()?;
         }
 
@@ -533,7 +530,7 @@ mod tests {
 
     fn state_at(dir: &std::path::Path) -> DeployState {
         DeployState {
-            updated_at: Utc::now(),
+            updated_at: Timestamp::now(),
             kind: None,
             active_version: None,
             last_version: 0,

@@ -10,7 +10,7 @@ use std::{
     },
 };
 
-use chrono::Utc;
+use jiff::Timestamp;
 
 use crate::{
     MainContext,
@@ -43,7 +43,7 @@ pub fn run_timer(
         .cloned()
         .ok_or_else(|| TimerError::Unknown(timer_name.to_string()))?;
 
-    let started_at = Utc::now();
+    let started_at = Timestamp::now();
 
     let next_run = TimerState::next_occurrence(&prev.schedule, started_at);
     if next_run.is_none() {
